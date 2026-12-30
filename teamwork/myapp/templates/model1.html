@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型1 - 塑料水瓶检测</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #0a0e27;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 动态背景 */
+        .bg-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(102, 126, 234, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(118, 75, 162, 0.2) 0%, transparent 50%),
+                radial-gradient(circle at 40% 80%, rgba(100, 150, 255, 0.2) 0%, transparent 50%),
+                linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+        }
+
+        .bg-animation::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 75% 75%, rgba(255, 255, 255, 0.05) 0%, transparent 50%);
+            animation: bgPulse 8s ease-in-out infinite;
+        }
+
+        @keyframes bgPulse {
+            0%, 100% { opacity: 0.5; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+
+        /* 粒子效果 */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            animation: float 15s infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-100vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* 导航栏 */
+        .navbar {
+            background: rgba(10, 14, 39, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+
+        .navbar.scrolled {
+            background: rgba(10, 14, 39, 0.95);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: #fff !important;
+            text-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .navbar-brand:hover {
+            text-shadow: 0 0 30px rgba(102, 126, 234, 0.8);
+            transform: scale(1.02);
+        }
+
+        .nav-link {
+            color: rgba(255, 255, 255, 0.7) !important;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            position: relative;
+            padding: 0.5rem 1rem !important;
+        }
+
+        .nav-link::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: all 0.3s ease;
+            transform: translateX(-50%);
+        }
+
+        .nav-link:hover::before,
+        .nav-link.active::before {
+            width: 80%;
+        }
+
+        .nav-link:hover,
+        .nav-link.active {
+            color: #fff !important;
+            text-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-auth {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 0.5rem 1.5rem;
+            border-radius: 30px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-auth:hover {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-color: transparent;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-auth.btn-logout {
+            background: rgba(255, 59, 59, 0.2);
+            border-color: rgba(255, 59, 59, 0.3);
+        }
+
+        .btn-auth.btn-logout:hover {
+            background: linear-gradient(135deg, #ff4757, #ff6b7a);
+        }
+
+        /* 主内容 */
+        .main-content {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 100px 20px 40px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .model-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            padding: 50px;
+            max-width: 1200px;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+            animation: fadeInUp 0.8s ease;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .model-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: conic-gradient(
+                transparent, 
+                rgba(102, 126, 234, 0.1), 
+                transparent, 
+                rgba(118, 75, 162, 0.1), 
+                transparent
+            );
+            animation: rotate 20s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .model-card-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .model-title {
+            text-align: center;
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 10px;
+            text-shadow: 0 0 40px rgba(102, 126, 234, 0.3);
+        }
+
+        .model-title .gradient-text {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .model-description {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1.1rem;
+            margin-bottom: 40px;
+        }
+
+        /* 模式切换标签 */
+        .mode-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 40px;
+        }
+
+        .mode-tab {
+            padding: 12px 35px;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+            border-radius: 30px;
+            background: rgba(0, 0, 0, 0.3);
+            color: rgba(255, 255, 255, 0.7);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mode-tab:hover {
+            background: rgba(102, 126, 234, 0.2);
+            border-color: rgba(118, 75, 162, 0.8);
+            box-shadow: 0 0 20px rgba(118, 75, 162, 0.3);
+        }
+
+        .mode-tab.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            border-color: transparent;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .mode-content {
+            display: none;
+        }
+
+        .mode-content.active {
+            display: block;
+        }
+
+        /* 图片/视频框 */
+        .image-box {
+            border: 2px dashed rgba(102, 126, 234, 0.5);
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            min-height: 400px;
+            max-height: 600px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .image-box:hover {
+            border-color: rgba(118, 75, 162, 0.8);
+            background: rgba(0, 0, 0, 0.4);
+            box-shadow: 0 0 30px rgba(118, 75, 162, 0.3);
+        }
+
+        .image-box.uploaded {
+            border: 2px solid rgba(102, 126, 234, 0.8);
+            background: rgba(0, 0, 0, 0.2);
+            cursor: default;
+        }
+
+        .image-box-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            color: rgba(255, 255, 255, 0.6);
+            transition: all 0.3s ease;
+        }
+
+        .image-box:hover .image-box-icon {
+            transform: scale(1.1);
+            color: rgba(118, 75, 162, 0.8);
+        }
+
+        .image-box-text {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1rem;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .image-box-subtext {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 0.9rem;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .image-preview {
+            width: 100%;
+            height: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        .image-preview video,
+        .image-preview img {
+            max-width: 100%;
+            max-height: 550px;
+            object-fit: contain;
+            border-radius: 12px;
+            display: block;
+        }
+
+        .box-label {
+            text-align: center;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        /* 按钮 */
+        .btn-detect {
+            width: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            border: none;
+            border-radius: 15px;
+            padding: 18px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            margin-top: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-detect::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .btn-detect:hover::before {
+            left: 100%;
+        }
+
+        .btn-detect:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-detect:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn-detect:disabled {
+            background: rgba(255, 255, 255, 0.2);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(102, 126, 234, 0.8);
+            font-size: 3rem;
+            font-weight: 700;
+        }
+
+        /* 结果信息 */
+        .result-info {
+            margin-top: 30px;
+            padding: 25px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 20px;
+            display: none;
+        }
+
+        .result-info.show {
+            display: block;
+        }
+
+        .result-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .result-count {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .result-details {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .result-details li {
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .result-details .label {
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .result-details .value {
+            color: #667eea;
+            font-weight: 600;
+            text-shadow: 0 0 10px rgba(102, 126, 234, 0.5);
+        }
+
+        /* 未登录提示 */
+        .login-required {
+            display: none;
+            text-align: center;
+            padding: 80px 40px;
+        }
+
+        .login-required.show {
+            display: block;
+        }
+
+        .login-locked {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 100px;
+            margin-bottom: 30px;
+            color: rgba(102, 126, 234, 0.8);
+        }
+
+        .login-locked-text {
+            font-size: 1.5rem;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 30px;
+        }
+
+        .btn-login-now {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            border: none;
+            border-radius: 30px;
+            padding: 15px 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-login-now:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.5);
+            color: #fff;
+        }
+
+        /* 加载遮罩 */
+        .loading-overlay {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 14, 39, 0.9);
+            backdrop-filter: blur(10px);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .loading-overlay.show {
+            display: flex;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(255, 255, 255, 0.1);
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 20px;
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        /* 摄像头控制 */
+        .camera-controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn-camera {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1rem;
+        }
+
+        .btn-start-camera {
+            background: linear-gradient(135deg, #43e97b, #38f9d7);
+            color: #fff;
+            box-shadow: 0 8px 25px rgba(67, 233, 123, 0.4);
+        }
+
+        .btn-stop-camera {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: #fff;
+            box-shadow: 0 8px 25px rgba(240, 147, 251, 0.4);
+        }
+
+        .btn-capture {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-camera:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        .btn-camera:disabled {
+            background: rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.5);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        #cameraVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 18px;
+        }
+
+        /* 用户信息 */
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 500;
+        }
+
+        .user-avatar {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 992px) {
+            .model-card {
+                padding: 30px 20px;
+            }
+
+            .mode-tabs {
+                flex-wrap: wrap;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .model-title {
+                font-size: 2rem;
+            }
+
+            .camera-controls {
+                flex-direction: column;
+            }
+        }
+
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(10, 14, 39, 0.5);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #764ba2, #667eea);
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-animation"></div>
+    <div class="particles" id="particles"></div>
+
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-eye me-2"></i>智眸检测
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" style="border-color: rgba(255,255,255,0.2);">
+                <span class="navbar-toggler-icon" style="filter: invert(1);"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" href="/">首页</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/model1">水瓶检测</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/model2">花朵检测</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/model3">水果识别</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/model4">骨折识别</a></li>
+                </ul>
+                <div id="authButtons" style="display: flex; align-items: center; gap: 10px; white-space: nowrap;">
+                    <div id="logoutButtons" style="display: flex; align-items: center; gap: 10px;">
+                        <a href="/login" class="btn btn-auth">登录</a>
+                        <a href="/register" class="btn btn-auth">注册</a>
+                    </div>
+                    <div id="userInfo" style="display: none; align-items: center; gap: 15px; white-space: nowrap;">
+                        <div class="user-info">
+                            <div class="user-avatar"><i class="fas fa-user"></i></div>
+                            <span id="userName"></span>
+                        </div>
+                        <button class="btn btn-auth btn-logout" id="logoutBtn"><i class="fas fa-sign-out-alt me-1"></i>退出</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区域 -->
+    <div class="main-content">
+        <div class="model-card">
+            <div class="model-card-content">
+                <h2 class="model-title">模型1 - <span class="gradient-text">塑料水瓶检测</span></h2>
+                <p class="model-description">支持图片、视频和摄像头实时检测塑料水瓶</p>
+
+                <!-- 未登录提示 -->
+                <div class="login-required" id="loginRequired">
+                    <div class="login-locked"><i class="fas fa-lock"></i></div>
+                    <div class="login-locked-text">请先登录后使用此模型</div>
+                    <a href="/login" class="btn-login-now"><i class="fas fa-sign-in-alt me-2"></i>立即登录</a>
+                </div>
+
+                <!-- 已登录内容 -->
+                <div id="loggedInContent" style="display: none;">
+                    <!-- 模式切换标签 -->
+                    <div class="mode-tabs">
+                        <button class="mode-tab active" data-mode="image"><i class="fas fa-image me-2"></i>图片检测</button>
+                        <button class="mode-tab" data-mode="video"><i class="fas fa-video me-2"></i>视频检测</button>
+                        <button class="mode-tab" data-mode="camera"><i class="fas fa-camera me-2"></i>摄像头实时检测</button>
+                    </div>
+
+                    <!-- 图片检测模式 -->
+                    <div class="mode-content active" id="imageMode">
+                        <div class="row g-4">
+                            <div class="col-md-5">
+                                <div class="box-label"><i class="fas fa-upload me-2"></i>上传待检测图片</div>
+                                <div class="image-box" id="uploadBox">
+                                    <input type="file" id="fileInput" accept="image/*" style="display: none;">
+                                    <div class="image-content" id="uploadContent">
+                                        <div class="image-box-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                                        <div class="image-box-text">点击或拖拽上传图片</div>
+                                        <div class="image-box-subtext">支持 JPG、PNG、GIF 格式</div>
+                                    </div>
+                                    <div class="image-preview" id="uploadPreview" style="display: none;"></div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-2 d-flex align-items-center justify-content-center">
+                                <div class="divider"><i class="fas fa-arrow-right"></i></div>
+                            </div>
+
+                            <div class="col-md-5">
+                                <div class="box-label"><i class="fas fa-crosshairs me-2"></i>检测结果</div>
+                                <div class="image-box" id="resultBox">
+                                    <div class="loading-overlay" id="loadingOverlay">
+                                        <div class="spinner"></div>
+                                        <div class="loading-text">正在检测中...</div>
+                                    </div>
+                                    <div class="image-content" id="resultContent">
+                                        <div class="image-box-icon"><i class="fas fa-search"></i></div>
+                                        <div class="image-box-text">检测结果将显示在这里</div>
+                                        <div class="image-box-subtext">上传图片后点击检测按钮</div>
+                                    </div>
+                                    <div class="image-preview" id="resultPreview" style="display: none;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="btn-detect" id="detectBtn" disabled><i class="fas fa-search me-2"></i>开始检测塑料水瓶</button>
+                        <button class="btn-detect" id="resetBtn" style="display: none; background: linear-gradient(135deg, #43e97b, #38f9d7); margin-top: 15px;"><i class="fas fa-redo me-2"></i>重新上传图片</button>
+
+                        <div class="result-info" id="resultInfo">
+                            <div class="result-title"><i class="fas fa-chart-pie me-2"></i>检测结果</div>
+                            <div class="result-count" id="resultCount"></div>
+                            <ul class="result-details" id="resultDetails"></ul>
+                        </div>
+                    </div>
+
+                    <!-- 视频检测模式 -->
+                    <div class="mode-content" id="videoMode">
+                        <div class="row g-4">
+                            <div class="col-md-5">
+                                <div class="box-label"><i class="fas fa-film me-2"></i>上传待检测视频</div>
+                                <div class="image-box" id="videoUploadBox">
+                                    <input type="file" id="videoFileInput" accept="video/*" style="display: none;">
+                                    <div class="image-content" id="videoUploadContent">
+                                        <div class="image-box-icon"><i class="fas fa-video"></i></div>
+                                        <div class="image-box-text">点击或拖拽上传视频</div>
+                                        <div class="image-box-subtext">支持 MP4、AVI、MOV 格式</div>
+                                    </div>
+                                    <div class="image-preview" id="videoUploadPreview" style="display: none;"></div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-2 d-flex align-items-center justify-content-center">
+                                <div class="divider"><i class="fas fa-arrow-right"></i></div>
+                            </div>
+
+                            <div class="col-md-5">
+                                <div class="box-label"><i class="fas fa-crosshairs me-2"></i>检测结果</div>
+                                <div class="image-box" id="videoResultBox">
+                                    <div class="loading-overlay" id="videoLoadingOverlay">
+                                        <div class="spinner"></div>
+                                        <div class="loading-text">正在处理视频...</div>
+                                    </div>
+                                    <div class="image-content" id="videoResultContent">
+                                        <div class="image-box-icon"><i class="fas fa-search"></i></div>
+                                        <div class="image-box-text">检测结果将显示在这里</div>
+                                        <div class="image-box-subtext">上传视频后点击检测按钮</div>
+                                    </div>
+                                    <div class="image-preview" id="videoResultPreview" style="display: none;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button class="btn-detect" id="videoDetectBtn" disabled><i class="fas fa-video me-2"></i>开始检测视频</button>
+                        <button class="btn-detect" id="videoResetBtn" style="display: none; background: linear-gradient(135deg, #43e97b, #38f9d7); margin-top: 15px;"><i class="fas fa-redo me-2"></i>重新上传视频</button>
+                    </div>
+
+                    <!-- 摄像头实时检测模式 -->
+                    <div class="mode-content" id="cameraMode">
+                        <div class="row g-4">
+                            <div class="col-md-12">
+                                <div class="box-label"><i class="fas fa-camera-retro me-2"></i>摄像头实时检测</div>
+                                <div class="image-box" id="cameraBox" style="height: 500px;">
+                                    <video id="cameraVideo" autoplay playsinline style="display: none;"></video>
+                                    <div class="image-content" id="cameraContent">
+                                        <div class="image-box-icon"><i class="fas fa-video"></i></div>
+                                        <div class="image-box-text">点击"开启摄像头"开始实时检测</div>
+                                        <div class="image-box-subtext">系统将实时识别画面中的塑料水瓶</div>
+                                    </div>
+                                    <canvas id="cameraCanvas" style="display: none;"></canvas>
+                                </div>
+                                <div class="camera-controls">
+                                    <button class="btn-camera btn-start-camera" id="startCameraBtn"><i class="fas fa-power-off me-2"></i>开启摄像头</button>
+                                    <button class="btn-camera btn-capture" id="captureBtn" disabled><i class="fas fa-camera me-2"></i>拍照检测</button>
+                                    <button class="btn-camera btn-stop-camera" id="stopCameraBtn" disabled><i class="fas fa-stop me-2"></i>关闭摄像头</button>
+                                </div>
+                                <div class="result-info" id="cameraResultInfo" style="margin-top: 30px;">
+                                    <div class="result-title"><i class="fas fa-chart-line me-2"></i>实时检测结果</div>
+                                    <div class="result-count" id="cameraResultCount">等待检测...</div>
+                                    <div id="cameraResultImage" style="display: none; margin-top: 20px; text-align: center;">
+                                        <img id="cameraResultImg" src="" alt="检测结果" style="max-width: 100%; max-height: 400px; border-radius: 12px; border: 2px solid rgba(102, 126, 234, 0.5);">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 创建粒子效果
+        function createParticles() {
+            const container = document.getElementById('particles');
+            const particleCount = 50;
+
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 15 + 's';
+                particle.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                particle.style.width = (Math.random() * 3 + 2) + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.opacity = Math.random() * 0.5 + 0.2;
+                container.appendChild(particle);
+            }
+        }
+
+        // 导航栏滚动效果
+        window.addEventListener('scroll', function() {
+            const navbar = document.querySelector('.navbar');
+            if (window.scrollY > 50) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+
+        let selectedImage = null;
+        let isLoggedIn = false;
+        let cameraStream = null;
+        let isCameraRunning = false;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            createParticles();
+
+            const userInfo = sessionStorage.getItem('userInfo');
+
+            if (userInfo) {
+                isLoggedIn = true;
+                const user = JSON.parse(userInfo);
+                document.getElementById('logoutButtons').style.display = 'none';
+                document.getElementById('userInfo').style.display = 'flex';
+                document.getElementById('userName').textContent = user.real_name || user.username;
+
+                document.getElementById('loginRequired').style.display = 'none';
+                document.getElementById('loggedInContent').style.display = 'block';
+            } else {
+                document.getElementById('loginRequired').classList.add('show');
+                document.getElementById('loggedInContent').style.display = 'none';
+            }
+
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                sessionStorage.removeItem('userInfo');
+                alert('已退出登录');
+                window.location.reload();
+            });
+
+            // 模式切换
+            document.querySelectorAll('.mode-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const mode = this.dataset.mode;
+
+                    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.mode-content').forEach(c => c.classList.remove('active'));
+
+                    this.classList.add('active');
+                    document.getElementById(mode + 'Mode').classList.add('active');
+
+                    if (mode !== 'camera' && isCameraRunning) {
+                        stopCamera();
+                    }
+                });
+            });
+        });
+
+        // 图片检测功能
+        const uploadBox = document.getElementById('uploadBox');
+        const fileInput = document.getElementById('fileInput');
+        const uploadContent = document.getElementById('uploadContent');
+        const uploadPreview = document.getElementById('uploadPreview');
+        const detectBtn = document.getElementById('detectBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const resultBox = document.getElementById('resultBox');
+        const resultContent = document.getElementById('resultContent');
+        const resultPreview = document.getElementById('resultPreview');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const resultInfo = document.getElementById('resultInfo');
+
+        uploadBox.addEventListener('click', function() {
+            if (!uploadBox.classList.contains('uploaded')) {
+                fileInput.click();
+            }
+        });
+
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    selectedImage = e.target.result;
+                    uploadContent.style.display = 'none';
+                    uploadPreview.style.display = 'flex';
+                    uploadPreview.innerHTML = `<img src="${selectedImage}" alt="上传的图片">`;
+                    uploadBox.classList.add('uploaded');
+                    detectBtn.disabled = false;
+                    resetBtn.style.display = 'none';
+
+                    resultContent.style.display = 'flex';
+                    resultPreview.style.display = 'none';
+                    resultPreview.innerHTML = '';
+                    resultBox.classList.remove('uploaded');
+                    resultInfo.classList.remove('show');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        detectBtn.addEventListener('click', async function() {
+            if (!isLoggedIn) {
+                alert('请先登录！');
+                window.location.href = '/login';
+                return;
+            }
+
+            if (!selectedImage) {
+                alert('请先上传图片！');
+                return;
+            }
+
+            loadingOverlay.classList.add('show');
+            detectBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/bottle_detect/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ image: selectedImage })
+                });
+
+                const result = await response.json();
+
+                loadingOverlay.classList.remove('show');
+                resetBtn.style.display = 'block';
+                detectBtn.disabled = false;
+
+                if (result.status === 200) {
+                    resultContent.style.display = 'none';
+                    resultPreview.style.display = 'flex';
+                    resultPreview.innerHTML = `<img src="${result.processed_img_url}" alt="检测结果">`;
+                    resultBox.classList.add('uploaded');
+
+                    document.getElementById('resultCount').textContent = `检测到 ${result.count} 个塑料水瓶`;
+
+                    const detailsList = document.getElementById('resultDetails');
+                    detailsList.innerHTML = '';
+
+                    if (result.detections && result.detections.length > 0) {
+                        result.detections.forEach((det, index) => {
+                            const li = document.createElement('li');
+                            li.innerHTML = `
+                                <span class="label">水瓶 #${index + 1}</span>
+                                <span class="value">置信度: ${det.confidence}%</span>
+                            `;
+                            detailsList.appendChild(li);
+                        });
+                    }
+
+                    resultInfo.classList.add('show');
+                } else {
+                    alert(result.msg || '检测失败！');
+                    resetBtn.style.display = 'block';
+                }
+            } catch (error) {
+                loadingOverlay.classList.remove('show');
+                detectBtn.disabled = false;
+                resetBtn.style.display = 'block';
+                console.error('检测请求失败:', error);
+                alert('网络错误，请重试！');
+            }
+        });
+
+        resetBtn.addEventListener('click', function() {
+            selectedImage = null;
+            fileInput.value = '';
+            uploadContent.style.display = 'flex';
+            uploadPreview.style.display = 'none';
+            uploadPreview.innerHTML = '';
+            uploadBox.classList.remove('uploaded');
+            detectBtn.disabled = true;
+
+            resultContent.style.display = 'flex';
+            resultPreview.style.display = 'none';
+            resultPreview.innerHTML = '';
+            resultBox.classList.remove('uploaded');
+            resultInfo.classList.remove('show');
+            resetBtn.style.display = 'none';
+        });
+
+        uploadBox.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            if (!uploadBox.classList.contains('uploaded')) {
+                uploadBox.style.borderColor = 'rgba(118, 75, 162, 0.8)';
+            }
+        });
+
+        uploadBox.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            uploadBox.style.borderColor = 'rgba(102, 126, 234, 0.5)';
+        });
+
+        uploadBox.addEventListener('drop', function(e) {
+            e.preventDefault();
+            uploadBox.style.borderColor = 'rgba(102, 126, 234, 0.5)';
+
+            if (uploadBox.classList.contains('uploaded')) return;
+
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                fileInput.files = e.dataTransfer.files;
+                const event = new Event('change');
+                fileInput.dispatchEvent(event);
+            }
+        });
+
+        // 视频检测功能
+        const videoUploadBox = document.getElementById('videoUploadBox');
+        const videoFileInput = document.getElementById('videoFileInput');
+        const videoUploadContent = document.getElementById('videoUploadContent');
+        const videoUploadPreview = document.getElementById('videoUploadPreview');
+        const videoDetectBtn = document.getElementById('videoDetectBtn');
+        const videoResetBtn = document.getElementById('videoResetBtn');
+        const videoResultBox = document.getElementById('videoResultBox');
+        const videoResultContent = document.getElementById('videoResultContent');
+        const videoResultPreview = document.getElementById('videoResultPreview');
+        const videoLoadingOverlay = document.getElementById('videoLoadingOverlay');
+
+        let selectedVideo = null;
+
+        videoUploadBox.addEventListener('click', function() {
+            if (!videoUploadBox.classList.contains('uploaded')) {
+                videoFileInput.click();
+            }
+        });
+
+        videoFileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                selectedVideo = file;
+                const url = URL.createObjectURL(file);
+                videoUploadContent.style.display = 'none';
+                videoUploadPreview.style.display = 'flex';
+                videoUploadPreview.innerHTML = `<video src="${url}" controls style="max-width: 100%; max-height: 100%;"></video>`;
+                videoUploadBox.classList.add('uploaded');
+                videoDetectBtn.disabled = false;
+                videoResetBtn.style.display = 'none';
+            }
+        });
+
+        videoDetectBtn.addEventListener('click', async function() {
+            if (!isLoggedIn) {
+                alert('请先登录！');
+                window.location.href = '/login';
+                return;
+            }
+
+            if (!selectedVideo) {
+                alert('请先上传视频！');
+                return;
+            }
+
+            videoLoadingOverlay.classList.add('show');
+            videoDetectBtn.disabled = true;
+            videoResetBtn.style.display = 'none';
+
+            try {
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    const videoData = e.target.result;
+
+                    const response = await fetch('/api/bottle_video_detect/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ video: videoData })
+                    });
+
+                    const result = await response.json();
+
+                    videoLoadingOverlay.classList.remove('show');
+                    videoDetectBtn.disabled = false;
+
+                    if (result.status === 200) {
+                        videoResultContent.style.display = 'none';
+                        videoResultPreview.style.display = 'flex';
+                        videoResultPreview.innerHTML = `
+                            <div style="text-align: center; width: 100%;">
+                                <video src="${result.processed_video_url}" controls style="max-width: 100%; max-height: 100%; border-radius: 12px;"></video>
+                                <div style="margin-top: 15px; color: rgba(102, 126, 234, 0.9); font-weight: 600; font-size: 16px;">
+                                    ${result.msg}
+                                </div>
+                            </div>
+                        `;
+                        videoResultBox.classList.add('uploaded');
+                        videoResetBtn.style.display = 'block';
+                    } else {
+                        alert(result.msg || '视频检测失败！');
+                        videoResetBtn.style.display = 'block';
+                    }
+                };
+                reader.readAsDataURL(selectedVideo);
+            } catch (error) {
+                videoLoadingOverlay.classList.remove('show');
+                videoDetectBtn.disabled = false;
+                videoResetBtn.style.display = 'block';
+                console.error('视频检测请求失败:', error);
+                alert('网络错误，请重试！');
+            }
+        });
+
+        videoResetBtn.addEventListener('click', function() {
+            selectedVideo = null;
+            videoFileInput.value = '';
+            videoUploadContent.style.display = 'flex';
+            videoUploadPreview.style.display = 'none';
+            videoUploadPreview.innerHTML = '';
+            videoUploadBox.classList.remove('uploaded');
+            videoDetectBtn.disabled = true;
+            videoResetBtn.style.display = 'none';
+
+            videoResultContent.style.display = 'flex';
+            videoResultPreview.style.display = 'none';
+            videoResultPreview.innerHTML = '';
+            videoResultBox.classList.remove('uploaded');
+        });
+
+
+        // 摄像头实时检测功能
+        const cameraVideo = document.getElementById('cameraVideo');
+        const cameraContent = document.getElementById('cameraContent');
+        const cameraCanvas = document.getElementById('cameraCanvas');
+        const startCameraBtn = document.getElementById('startCameraBtn');
+        const captureBtn = document.getElementById('captureBtn');
+        const stopCameraBtn = document.getElementById('stopCameraBtn');
+        const cameraResultInfo = document.getElementById('cameraResultInfo');
+        const cameraResultCount = document.getElementById('cameraResultCount');
+
+        startCameraBtn.addEventListener('click', async function() {
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+                cameraVideo.srcObject = cameraStream;
+                cameraVideo.style.display = 'block';
+                cameraContent.style.display = 'none';
+
+                isCameraRunning = true;
+                startCameraBtn.disabled = true;
+                captureBtn.disabled = false;
+                stopCameraBtn.disabled = false;
+
+                cameraResultInfo.classList.add('show');
+                cameraResultCount.textContent = '摄像头已开启，点击"拍照检测"进行识别';
+            } catch (err) {
+                console.error('摄像头开启失败:', err);
+                alert('无法访问摄像头，请检查权限设置');
+            }
+        });
+
+        captureBtn.addEventListener('click', async function() {
+            if (!isCameraRunning) return;
+
+            const ctx = cameraCanvas.getContext('2d');
+            cameraCanvas.width = cameraVideo.videoWidth;
+            cameraCanvas.height = cameraVideo.videoHeight;
+            ctx.drawImage(cameraVideo, 0, 0);
+
+            const imageData = cameraCanvas.toDataURL('image/jpeg', 0.8);
+
+            captureBtn.disabled = true;
+            captureBtn.textContent = '检测中...';
+
+            try {
+                const response = await fetch('/api/bottle_detect/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ image: imageData })
+                });
+
+                const result = await response.json();
+
+                if (result.status === 200) {
+                    cameraResultCount.innerHTML = `✅ 检测到 <strong>${result.count}</strong> 个塑料水瓶`;
+
+                    // 显示检测结果图片
+                    const cameraResultImage = document.getElementById('cameraResultImage');
+                    const cameraResultImg = document.getElementById('cameraResultImg');
+                    cameraResultImg.src = result.processed_img_url;
+                    cameraResultImage.style.display = 'block';
+                } else {
+                    cameraResultCount.textContent = `❌ ${result.msg || '未检测到水瓶'}`;
+                    document.getElementById('cameraResultImage').style.display = 'none';
+                }
+            } catch (error) {
+                console.error('检测失败:', error);
+                cameraResultCount.textContent = '❌ 检测失败，请重试';
+                document.getElementById('cameraResultImage').style.display = 'none';
+            } finally {
+                captureBtn.disabled = false;
+                captureBtn.innerHTML = '<i class="fas fa-camera me-2"></i>拍照检测';
+            }
+        });
+
+
+        stopCameraBtn.addEventListener('click', function() {
+            stopCamera();
+        });
+
+        function stopCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+
+            cameraVideo.style.display = 'none';
+            cameraContent.style.display = 'flex';
+
+            isCameraRunning = false;
+            startCameraBtn.disabled = false;
+            captureBtn.disabled = true;
+            stopCameraBtn.disabled = true;
+
+            cameraResultInfo.classList.remove('show');
+        }
+    </script>
+</body>
+</html>
